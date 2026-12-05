@@ -147,7 +147,7 @@ app.post('/api/auth/login', wrap(async (req,res) => {
   const d=z.object({username:z.string(),password:z.string(),mfaCode:z.string().optional()}).parse(req.body);
   const r=await pool.query('SELECT u.id,u.username,u.password_hash,u.failed_attempts,u.locked_until,u.mfa_enabled,u.mfa_secret_encrypted,u.must_change_password,ro.name role FROM users u JOIN roles ro ON ro.id=u.role_id WHERE u.username=$1 AND u.is_active=true',[d.username]);
   if(!r.rowCount) return res.status(401).json({error:'Invalid credentials'});
-  if(r.rows[0].locked_until && new Date(r.rows[0].locked_until)>new Date()) return res.status(423).json({error:'Account temporarily locked. Contact your administrator.'});
+  if(r.rows[0].locked_until && new Date(r.rows[0].locked_until)>new Date()) return res.status(423).json({error:'Too many wrong attempts. Try again in 15 minutes, or contact your administrator.'});
   if(!(await argon2.verify(r.rows[0].password_hash,d.password))){
     const attempts=(r.rows[0].failed_attempts||0)+1;
     await pool.query('UPDATE users SET failed_attempts=$1,locked_until=CASE WHEN $1>=5 THEN now()+interval \'15 minutes\' ELSE locked_until END WHERE id=$2',[attempts,r.rows[0].id]);

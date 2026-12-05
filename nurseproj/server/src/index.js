@@ -74,7 +74,7 @@ async function wardAccess(req, wardId) {
 
 app.get('/api/public/wards',wrap(async(req,res)=>{const r=await pool.query('SELECT w.id,w.name ward_name,d.name department_name,h.name hospital_name FROM wards w JOIN departments d ON d.id=w.department_id JOIN hospitals h ON h.id=d.hospital_id WHERE w.is_active=true ORDER BY h.name,d.name,w.name');res.json(r.rows)}));
 app.get('/api/health',wrap(async(req,res)=>{try{const r=await pool.query("SELECT to_regclass('public.users') AS users_table,to_regclass('public.sessions') AS sessions_table");const ready=!!(r.rows[0].users_table&&r.rows[0].sessions_table);res.status(ready?200:503).json({status:ready?'ok':'degraded',service:'NurseCare Pro API',database:'connected',schema:ready?'ready':'missing'})}catch(e){console.error('Health check failed:',e.code||e.message);res.status(503).json({status:'degraded',service:'NurseCare Pro API',database:'unreachable',code:e.code||'CONNECTION_FAILED'})}}));
-app.get('/api/public/setup-status',wrap(async(req,res)=>{const r=await pool.query('SELECT count(*)::int n FROM users');res.json({needsAdmin:r.rows[0].n===0,nurseSignup:!!process.env.NURSE_SIGNUP_KEY,emailRegistration:!!(process.env.SMTP_HOST&&process.env.SMTP_FROM)})}));
+app.get('/api/public/setup-status',wrap(async(req,res)=>{const r=await pool.query("SELECT count(*)::int n FROM users u JOIN roles ro ON ro.id=u.role_id WHERE ro.name='nurse_admin'");res.json({needsAdmin:r.rows[0].n===0,nurseSignup:!!process.env.NURSE_SIGNUP_KEY,emailRegistration:!!(process.env.SMTP_HOST&&process.env.SMTP_FROM)})}));
 // Nurse sign-up protected by a secret key that the hospital shares only with its nurses.
 app.post('/api/auth/signup',wrap(async(req,res)=>{
  const expected=process.env.NURSE_SIGNUP_KEY;
@@ -123,7 +123,7 @@ app.post('/api/auth/register', wrap(async (req,res) => {
   try {
     await c.query('BEGIN');
     await c.query('SELECT pg_advisory_xact_lock(71923011)');
-    const existing=await c.query('SELECT count(*)::int n FROM users');
+    const existing=await c.query("SELECT count(*)::int n FROM users u JOIN roles ro ON ro.id=u.role_id WHERE ro.name='nurse_admin'");
     if(existing.rows[0].n>0){await c.query('ROLLBACK');return res.status(409).json({error:'Initial administrator already provisioned; ask an administrator to create staff accounts'});}
     const role=await c.query("SELECT id FROM roles WHERE name='nurse_admin'");
     if(!role.rowCount)throw new Error('Administrator role is missing; apply database/schema.sql first');

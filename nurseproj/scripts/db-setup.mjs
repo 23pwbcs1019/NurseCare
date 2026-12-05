@@ -4,6 +4,7 @@ import '../server/src/env.js';
 import fs from 'node:fs';
 import pg from 'pg';
 import { databaseConfig } from '../server/src/db-config.js';
+import { ensureDefaultWards } from '../server/src/default-wards.js';
 
 const config = databaseConfig();
 if (!config) {
@@ -38,6 +39,7 @@ try {
   await client.query('SELECT pg_advisory_xact_lock(71923012)');
   await client.query(fs.readFileSync(new URL('../database/schema.sql', import.meta.url), 'utf8'));
   if (process.argv.includes('--demo') || process.env.SEED_DEMO === 'true') await demo();
+  if (await ensureDefaultWards(client)) console.log('No wards found: starter wards created.');
   await client.query('COMMIT');
   console.log('Database is ready.');
 } catch (e) {

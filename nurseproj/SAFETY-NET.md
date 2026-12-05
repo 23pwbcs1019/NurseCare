@@ -1,4 +1,4 @@
-# Ward safety net (v1.6.0)
+# Ward safety net
 
 Pitch: short-staffed wards cannot watch every bed. The family at the bedside becomes an extra pair of eyes, and every warning waits for a named answer.
 
@@ -27,7 +27,7 @@ Observations age, so load it shortly before presenting (or use a fresh database 
 
 ## Limits to state honestly
 - Not clinically validated; not a medical device. Fictional data only.
-- Escalation is shown on screen. It does not ring phones, send SMS or work offline.
+- Escalation is shown on screen, with a notice and tone while the app is open. It does not ring phones, send SMS or work offline.
 - Escalation levels are calculated from time waited; the "doctor on call" step needs someone watching the board.
 - The Urdu and Pashto wording needs checking by native speakers, and the workflow by a nursing instructor.
 - The workload weighting and 30-minute interval for high-risk patients are design choices of this project, not part of NEWS2.

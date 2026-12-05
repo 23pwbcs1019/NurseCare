@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.7.0
+- Sign-up always offers wards: a database with no wards gets a starter hospital with four departments, eight wards and six beds each (set `DEFAULT_WARDS=off` to skip). The ward is required when wards exist, grouped by department.
+- Nurses who registered without a ward can choose one once, using the nurse secret key.
+- New visual identity: original logo and icon, animated 3D heart on the sign-in page, depth and motion across screens, reduced-motion support.
+- Browser pop-up boxes replaced by in-app dialogs (handover, medication record, task transfer, addendum, alert closing, SpO2 scale).
+- Safety alerts now show a badge, notice and sound on every screen.
+- Reports screen shows figures and prints to PDF; addenda can be viewed; the hospital can be renamed; task and audit lists show names instead of internal IDs.
+- Request limit is counted per signed-in person; smaller request size limits.
+- Mail library upgraded to fix published vulnerabilities.
+
 ## 1.6.0
 - Ward safety board, NEWS2 early warning score, family concern QR page (Urdu, Pashto, English), on-screen alert escalation, auto-drafted SBAR, workload suggestion and response figures. See SAFETY-NET.md.
 - Vital signs now record consciousness and oxygen use. Internal record ID columns are hidden.

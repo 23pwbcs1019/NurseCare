@@ -59,6 +59,7 @@ export function useAlertWatch(call,active){
   let stopped=false;
   async function check(){try{const b=await call('/safety/board');if(stopped)return;const waiting=b.patients.flatMap(p=>p.alerts.filter(a=>a.status==='open').map(a=>({...a,name:p.full_name})));const news=waiting.filter(a=>!seen.current.has(`${a.id}:${a.escalation.level}`));news.forEach(a=>seen.current.add(`${a.id}:${a.escalation.level}`));if(news.length)chime();setState(s=>({open:waiting.length,fresh:news.length?`${news[0].name}: now with ${news[0].escalation.owner.toLowerCase()}`:waiting.length?s.fresh:''}))}catch{}}
   check();const t=setInterval(check,15000);return()=>{stopped=true;clearInterval(t)}},[active]);
+ useEffect(()=>{if(!state.fresh)return;const t=setTimeout(()=>setState(s=>({...s,fresh:''})),9000);return()=>clearTimeout(t)},[state.fresh]);
  return{...state,dismiss:()=>setState(s=>({...s,fresh:''}))};
 }
 

@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.8.0
+- New About page with the author's profile, open from the menu and, without signing in, from the sign-in page.
+- Phone layout: slide-out menu, bottom bar, tables shown as cards, one-column forms, larger touch targets.
+- Laptop layout: the menu scrolls on short or zoomed screens so every item and Sign out stay reachable.
+- Alert notices close by themselves and no longer cover the bottom bar.
+
 ## 1.7.0
 - Sign-up always offers wards: a database with no wards gets a starter hospital with four departments, eight wards and six beds each (set `DEFAULT_WARDS=off` to skip). The ward is required when wards exist, grouped by department.
 - Nurses who registered without a ward can choose one once, using the nurse secret key.

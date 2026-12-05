@@ -1,0 +1,29 @@
+name: quality-checks
+on:
+  push:
+  pull_request:
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Check backend syntax and package JSON
+        run: |
+          node --check server/src/index.js
+          node --check server/src/security.js
+          node --check server/src/db.js
+          node --check server/src/audit.js
+          node -e "JSON.parse(require('fs').readFileSync('server/package.json'))"
+          node -e "JSON.parse(require('fs').readFileSync('client/package.json'))"
+      - name: Install backend dependencies
+        working-directory: server
+        run: npm install --ignore-scripts
+      - name: Install frontend dependencies
+        working-directory: client
+        run: npm install
+      - name: Build frontend
+        working-directory: client
+        run: npm run build

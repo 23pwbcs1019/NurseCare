@@ -19,7 +19,7 @@ export function decrypt(value) {
   return Buffer.concat([decipher.update(Buffer.from(dataHex, 'hex')), decipher.final()]).toString('utf8');
 }
 export function signToken(user) {
-  return jwt.sign({ sub: user.id, username: user.username, role: user.role }, process.env.JWT_SECRET, { expiresIn: '8h', issuer: 'nursecare-pro' });
+  return jwt.sign({ sub: user.id, username: user.username, role: user.role, mustChangePassword: !!user.must_change_password }, process.env.JWT_SECRET, { expiresIn: '8h', issuer: 'nursecare-pro' });
 }
 export function auth(req, res, next) {
   const token = (req.headers.authorization || '').replace(/^Bearer\s+/i, '');

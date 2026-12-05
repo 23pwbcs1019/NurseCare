@@ -20,6 +20,10 @@ services:
       DATABASE_URL: postgres://${POSTGRES_USER:-nursecare}:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB:-nursecare}
       JWT_SECRET: ${JWT_SECRET:?Set JWT_SECRET in .env}
       FIELD_ENCRYPTION_KEY: ${FIELD_ENCRYPTION_KEY:?Set FIELD_ENCRYPTION_KEY in .env}
+      BOOTSTRAP_SECRET: ${BOOTSTRAP_SECRET:?Set BOOTSTRAP_SECRET in .env}
+      NURSE_SIGNUP_KEY: ${NURSE_SIGNUP_KEY:-}
+      CORS_ORIGIN: ${CORS_ORIGIN:-http://localhost:8080}
+      PGSSL: 'false'
       PORT: 3000
       NODE_ENV: production
     depends_on:

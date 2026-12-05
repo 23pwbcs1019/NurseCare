@@ -5,7 +5,7 @@ CREATE TABLE IF NOT EXISTS wards (id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
 CREATE TABLE IF NOT EXISTS rooms (id uuid PRIMARY KEY DEFAULT gen_random_uuid(), ward_id uuid REFERENCES wards(id), room_number text NOT NULL, created_at timestamptz DEFAULT now(), updated_at timestamptz DEFAULT now(), is_active boolean DEFAULT true);
 CREATE TABLE IF NOT EXISTS beds (id uuid PRIMARY KEY DEFAULT gen_random_uuid(), room_id uuid REFERENCES rooms(id), bed_number text NOT NULL, status text CHECK(status IN ('available','occupied','maintenance')) DEFAULT 'available', created_at timestamptz DEFAULT now(), updated_at timestamptz DEFAULT now(), is_active boolean DEFAULT true);
 CREATE TABLE IF NOT EXISTS roles (id uuid PRIMARY KEY DEFAULT gen_random_uuid(), name text UNIQUE NOT NULL, description text);
-INSERT INTO roles(name,description) VALUES ('nurse_admin','Administrator'),('charge_nurse','Charge nurse'),('staff_nurse','Staff nurse') ON CONFLICT DO NOTHING;
+INSERT INTO roles(name,description) VALUES ('nurse_admin','Administrator'),('charge_nurse','Charge nurse'),('staff_nurse','Staff nurse'),('clinical_reviewer','Authorized clinical reviewer') ON CONFLICT DO NOTHING;
 CREATE TABLE IF NOT EXISTS users (id uuid PRIMARY KEY DEFAULT gen_random_uuid(), username text UNIQUE NOT NULL, password_hash text NOT NULL, role_id uuid REFERENCES roles(id), last_login_at timestamptz, failed_attempts int DEFAULT 0, locked_until timestamptz, created_at timestamptz DEFAULT now(), updated_at timestamptz DEFAULT now(), is_active boolean DEFAULT true);
 CREATE TABLE IF NOT EXISTS nurses (id uuid PRIMARY KEY DEFAULT gen_random_uuid(), user_id uuid UNIQUE REFERENCES users(id), employee_no text UNIQUE, full_name text NOT NULL, license_no text, phone text, email text, created_at timestamptz DEFAULT now(), updated_at timestamptz DEFAULT now(), is_active boolean DEFAULT true);
 CREATE TABLE IF NOT EXISTS permissions (id uuid PRIMARY KEY DEFAULT gen_random_uuid(), code text UNIQUE NOT NULL, description text);
@@ -63,3 +63,114 @@ CREATE INDEX IF NOT EXISTS idx_tasks_status ON nursing_tasks(status);
 CREATE INDEX IF NOT EXISTS idx_med_schedule ON medication_schedules(scheduled_datetime);
 CREATE INDEX IF NOT EXISTS idx_discharge_status ON discharge_plans(status);
 CREATE INDEX IF NOT EXISTS idx_audit_record_time ON audit_logs(table_name,record_id,created_at);
+
+
+-- Workflow completion extensions and indexes (safe to re-run).
+ALTER TABLE users ADD COLUMN IF NOT EXISTS mfa_enabled boolean NOT NULL DEFAULT false;
+ALTER TABLE users ADD COLUMN IF NOT EXISTS mfa_secret_encrypted text;
+ALTER TABLE users ADD COLUMN IF NOT EXISTS password_changed_at timestamptz;
+ALTER TABLE nursing_notes ADD COLUMN IF NOT EXISTS created_at timestamptz NOT NULL DEFAULT now();
+ALTER TABLE nursing_notes ADD COLUMN IF NOT EXISTS updated_at timestamptz NOT NULL DEFAULT now();
+ALTER TABLE care_plans ADD COLUMN IF NOT EXISTS created_at timestamptz NOT NULL DEFAULT now();
+ALTER TABLE care_plans ADD COLUMN IF NOT EXISTS updated_at timestamptz NOT NULL DEFAULT now();
+ALTER TABLE sbar_reports ADD COLUMN IF NOT EXISTS updated_at timestamptz NOT NULL DEFAULT now();
+ALTER TABLE sbar_reports ADD COLUMN IF NOT EXISTS version_no integer NOT NULL DEFAULT 1;
+ALTER TABLE medication_administrations ADD COLUMN IF NOT EXISTS updated_at timestamptz NOT NULL DEFAULT now();
+ALTER TABLE shifts ADD COLUMN IF NOT EXISTS created_at timestamptz NOT NULL DEFAULT now();
+ALTER TABLE shifts ADD COLUMN IF NOT EXISTS updated_at timestamptz NOT NULL DEFAULT now();
+CREATE INDEX IF NOT EXISTS idx_notes_admission_created ON nursing_notes(admission_id,created_at DESC);
+CREATE INDEX IF NOT EXISTS idx_care_plans_admission ON care_plans(admission_id);
+CREATE INDEX IF NOT EXISTS idx_shifts_date_type ON shifts(shift_date,shift_type);
+CREATE INDEX IF NOT EXISTS idx_notifications_recipient_read ON notifications(recipient_nurse_id,is_read,created_at DESC);
+CREATE UNIQUE INDEX IF NOT EXISTS one_administration_per_schedule ON medication_administrations(schedule_id);
+
+-- Prevent editing/deleting a finalized nursing note. Corrections must use note_addenda.
+CREATE OR REPLACE FUNCTION protect_finalized_nursing_note() RETURNS trigger LANGUAGE plpgsql AS $$
+BEGIN
+  IF OLD.status='finalized' THEN RAISE EXCEPTION 'Finalized nursing notes are immutable; use an addendum'; END IF;
+  RETURN NEW;
+END $$;
+DROP TRIGGER IF EXISTS finalized_note_immutable ON nursing_notes;
+CREATE TRIGGER finalized_note_immutable BEFORE UPDATE OR DELETE ON nursing_notes
+FOR EACH ROW EXECUTE FUNCTION protect_finalized_nursing_note();
+
+-- Prevent changing finalized discharge records after discharge.
+CREATE OR REPLACE FUNCTION protect_finalized_discharge() RETURNS trigger LANGUAGE plpgsql AS $$
+BEGIN
+  IF OLD.status='discharged' THEN RAISE EXCEPTION 'Finalized discharge records are immutable'; END IF;
+  RETURN NEW;
+END $$;
+DROP TRIGGER IF EXISTS finalized_discharge_immutable ON discharge_plans;
+CREATE TRIGGER finalized_discharge_immutable BEFORE UPDATE OR DELETE ON discharge_plans
+FOR EACH ROW EXECUTE FUNCTION protect_finalized_discharge();
+
+
+-- Roster and handover workflow integrity extensions (safe to re-run).
+CREATE UNIQUE INDEX IF NOT EXISTS uq_shift_nurse ON shift_nurses(shift_id,nurse_id);
+CREATE UNIQUE INDEX IF NOT EXISTS uq_shift_patient_assignment ON shift_patient_assignments(shift_id,nurse_id,admission_id);
+CREATE INDEX IF NOT EXISTS idx_shift_handover_shift ON shift_handover_checklists(shift_id);
+CREATE INDEX IF NOT EXISTS idx_shift_handover_items_checklist ON shift_handover_items(checklist_id,is_done);
+CREATE INDEX IF NOT EXISTS idx_nurse_ward_active ON nurse_ward_assignments(nurse_id,ward_id,start_date,end_date);
+
+
+-- v1.3 workflow/security extensions (safe to re-run).
+ALTER TABLE users ADD COLUMN IF NOT EXISTS must_change_password boolean NOT NULL DEFAULT false;
+ALTER TABLE users ADD COLUMN IF NOT EXISTS last_password_change_at timestamptz;
+ALTER TABLE admissions ADD COLUMN IF NOT EXISTS transfer_reason text;
+ALTER TABLE allergies ADD COLUMN IF NOT EXISTS status text NOT NULL DEFAULT 'active';
+ALTER TABLE allergies ADD COLUMN IF NOT EXISTS entered_by uuid REFERENCES users(id);
+CREATE INDEX IF NOT EXISTS idx_admissions_ward_status ON admissions(ward_id,status);
+CREATE INDEX IF NOT EXISTS idx_admissions_assigned_nurse ON admissions(assigned_nurse_id,status);
+CREATE INDEX IF NOT EXISTS idx_allergies_patient_status ON allergies(patient_id,status);
+CREATE INDEX IF NOT EXISTS idx_discharge_education_plan ON discharge_education_records(plan_id);
+CREATE INDEX IF NOT EXISTS idx_followups_plan_date ON followup_appointments(plan_id,appointment_date);
+CREATE INDEX IF NOT EXISTS idx_referrals_plan ON referrals(plan_id,status);
+CREATE INDEX IF NOT EXISTS idx_task_transfers_task ON pending_task_transfers(task_id,transferred_at DESC);
+
+-- Ensure clinical note corrections remain additive and traceable.
+CREATE OR REPLACE FUNCTION set_updated_at() RETURNS trigger LANGUAGE plpgsql AS $$
+BEGIN NEW.updated_at=now(); RETURN NEW; END $$;
+DROP TRIGGER IF EXISTS users_set_updated_at ON users;
+CREATE TRIGGER users_set_updated_at BEFORE UPDATE ON users FOR EACH ROW EXECUTE FUNCTION set_updated_at();
+DROP TRIGGER IF EXISTS patients_set_updated_at ON patients;
+CREATE TRIGGER patients_set_updated_at BEFORE UPDATE ON patients FOR EACH ROW EXECUTE FUNCTION set_updated_at();
+DROP TRIGGER IF EXISTS admissions_set_updated_at ON admissions;
+CREATE TRIGGER admissions_set_updated_at BEFORE UPDATE ON admissions FOR EACH ROW EXECUTE FUNCTION set_updated_at();
+DROP TRIGGER IF EXISTS tasks_set_updated_at ON nursing_tasks;
+CREATE TRIGGER tasks_set_updated_at BEFORE UPDATE ON nursing_tasks FOR EACH ROW EXECUTE FUNCTION set_updated_at();
+
+
+-- v1.4 account workflows: verified staff applications and one-time password reset tokens.
+CREATE TABLE IF NOT EXISTS staff_registration_requests (
+ id uuid PRIMARY KEY DEFAULT gen_random_uuid(), full_name text NOT NULL, employee_no text NOT NULL, license_no text NOT NULL,
+ username text NOT NULL, email text NOT NULL, phone text, password_hash text NOT NULL, role_requested text NOT NULL DEFAULT 'staff_nurse' CHECK(role_requested IN ('staff_nurse','charge_nurse')),
+ ward_id uuid REFERENCES wards(id), email_verified_at timestamptz, verification_token_hash text, verification_expires_at timestamptz,
+ status text NOT NULL DEFAULT 'pending_verification' CHECK(status IN ('pending_verification','pending_approval','approved','rejected')),
+ reviewed_by uuid REFERENCES users(id), reviewed_at timestamptz, created_at timestamptz DEFAULT now(),
+ UNIQUE(username), UNIQUE(email), UNIQUE(employee_no)
+);
+CREATE TABLE IF NOT EXISTS password_reset_tokens (
+ id uuid PRIMARY KEY DEFAULT gen_random_uuid(), user_id uuid NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+ token_hash text NOT NULL UNIQUE, expires_at timestamptz NOT NULL, used_at timestamptz, created_at timestamptz DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS password_reset_user_idx ON password_reset_tokens(user_id,expires_at);
+CREATE INDEX IF NOT EXISTS staff_registration_status_idx ON staff_registration_requests(status,created_at);
+
+-- Hospital-configured vital-sign thresholds; values must be approved by the clinical governance team.
+CREATE TABLE IF NOT EXISTS clinical_alert_rules (
+ id uuid PRIMARY KEY DEFAULT gen_random_uuid(), metric text NOT NULL CHECK(metric IN ('systolic_bp','diastolic_bp','heart_rate','respiratory_rate','temperature','spo2','pain_score','blood_glucose')),
+ min_value numeric, max_value numeric, severity text NOT NULL CHECK(severity IN ('informational','low','moderate','high')) DEFAULT 'moderate',
+ description text NOT NULL, is_active boolean NOT NULL DEFAULT true, created_by uuid REFERENCES users(id), created_at timestamptz DEFAULT now(),
+ CHECK(min_value IS NOT NULL OR max_value IS NOT NULL), CHECK(min_value IS NULL OR max_value IS NULL OR min_value<=max_value)
+);
+CREATE TABLE IF NOT EXISTS clinical_alerts (
+ id uuid PRIMARY KEY DEFAULT gen_random_uuid(), admission_id uuid NOT NULL REFERENCES admissions(id), vital_sign_id uuid REFERENCES vital_signs(id), rule_id uuid REFERENCES clinical_alert_rules(id),
+ metric text NOT NULL, measured_value numeric NOT NULL, severity text NOT NULL, message text NOT NULL, acknowledged_by uuid REFERENCES users(id), acknowledged_at timestamptz, created_at timestamptz DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS clinical_alerts_open_idx ON clinical_alerts(acknowledged_at,created_at);
+
+CREATE UNIQUE INDEX IF NOT EXISTS staff_registration_lower_username_idx ON staff_registration_requests(lower(username));
+CREATE UNIQUE INDEX IF NOT EXISTS staff_registration_lower_email_idx ON staff_registration_requests(lower(email));
+
+-- Prevent duplicate administration entries for the same scheduled dose.
+CREATE UNIQUE INDEX IF NOT EXISTS medication_admin_once_per_schedule ON medication_administrations(schedule_id) WHERE schedule_id IS NOT NULL;

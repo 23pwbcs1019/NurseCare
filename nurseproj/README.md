@@ -1,58 +1,27 @@
 # NurseCare Pro
 
-A deployable starter full-stack nursing-management application based on the supplied specification.
+NurseCare Pro is a React/Vite frontend, Express API, and PostgreSQL application for nursing documentation and ward workflows. It includes patient/admission records, nursing notes and addenda, SBAR handover, vital signs, medication administration records, tasks, shifts, discharge workflows, notifications, audit logging, and JWT authentication with optional authenticator-app MFA.
 
-## Stack
-- React + Vite frontend
-- Node.js + Express REST API
-- PostgreSQL schema and migration
-- JWT authentication, role checks, Argon2 password hashing
-- AES-256-GCM application-layer encryption for selected sensitive patient fields
-- TLS-ready deployment with Docker Compose / Nginx
-- Append-only audit log table and audit helper
+## Current release
 
-## Important clinical/security limitation
-This is a **development starter**, not a clinically validated or production-certified EHR. Do not enter real patient data until your hospital's security, privacy, clinical governance, penetration testing, backup/restore, and regulatory reviews are complete.
-
-"End-to-end encryption" has a specific meaning: only endpoints hold decryption keys and the server cannot read the data. That conflicts with server-side search, reporting, SBAR generation, and multi-user clinical workflows. This project therefore implements **TLS in transit + AES-256-GCM field encryption at the API layer + encrypted database/backup deployment guidance**, not strict E2EE. Use a managed KMS/HSM in production; do not store the encryption key in the database or source code.
-
-## Free deployment
-See [DEPLOY-FREE-URDU.md](DEPLOY-FREE-URDU.md) for Vercel + Render + Neon setup.
+Version: 1.4.1. This repository is a software project, **not a clinically validated medical device or a certified hospital information system**. Use synthetic data in development and testing. Do not enter real patient information until your organization has completed privacy, security, clinical, legal, and operational approvals.
 
 ## Quick start
-1. Copy `.env.example` to `.env`.
-2. Replace every secret with long random values. `FIELD_ENCRYPTION_KEY` must be exactly 32 bytes encoded as 64 hex characters.
-3. Run:
-   ```bash
-   docker compose up --build
-   ```
-4. Open `http://localhost:8080`.
-5. Register the first user through the API:
-   ```bash
-   curl -X POST http://localhost:8080/api/auth/register \
-     -H 'Content-Type: application/json' \
-     -H 'x-bootstrap-secret: YOUR_BOOTSTRAP_SECRET' \
-     -d '{"username":"admin","password":"ChangeThisLongPassword!","fullName":"Hospital Admin","role":"nurse_admin"}'
-   ```
-   Registration is protected by BOOTSTRAP_SECRET; keep it private and remove/change it after provisioning the first administrator.
 
-## Development without Docker
-- PostgreSQL 16 required.
-- API: `cd server && npm install && npm run dev`
-- Web: `cd client && npm install && npm run dev`
-- Set `DATABASE_URL`, `JWT_SECRET`, and `FIELD_ENCRYPTION_KEY` in `server/.env`.
+1. Install Node.js 22 and PostgreSQL 16 (or Docker Compose).
+2. Copy `.env.example` to `.env`; generate unique secrets as described in `ENVIRONMENT-VARIABLES.md`.
+3. Apply `database/schema.sql` to a new PostgreSQL database.
+4. Install dependencies in `server/` and `client/` with `npm install`.
+5. Start the API with `cd server && npm start`.
+6. Start the frontend with `cd client && npm run dev`.
+7. Open the Vite URL and provision the first administrator using `POST /api/auth/register` with the `x-bootstrap-secret` header. The bootstrap route only works while the users table is empty.
 
-## Included
-- Login/register and role-protected API
-- Patient list/create with encrypted contact/address/emergency contact fields
-- SBAR report create/list/acknowledge
-- Medication administration recording against existing authorized medication orders only
-- Vital-sign recording
-- Nursing task create/list/update
-- Discharge plan creation, checklist updates, approval and guarded finalization
-- PostgreSQL relational schema for the major entities in the supplied design
-- Responsive dashboard UI
-- TLS reverse-proxy configuration
+Detailed procedures: `INSTALLATION-GUIDE.md`, `DATABASE-MIGRATION-GUIDE.md`, and `DEPLOYMENT-GUIDE.md`.
 
-## Not yet implemented as production services
-Native Android/iOS apps, WebSocket real-time transport, PDF rendering service, MFA enrollment/recovery, KMS integration, automated backup scheduler/restore testing, hospital SSO, and formal clinical alert rules. The schema includes extension points for these. Do not represent the app as approved for clinical use.
+## Verification
+
+Run static project checks with `cd server && npm test`. Run the API smoke test against an already-running API and database with `npm run test:smoke` (set `API_BASE_URL` if needed). These checks do not replace database integration, browser, clinical workflow, penetration, or deployment testing. See `TEST-REPORT.md` and `KNOWN-LIMITATIONS.md` for the actual verification boundary.
+
+## Deployment
+
+Deployment templates are supplied for Render (`render.yaml`), Vercel (`vercel.json`), and Docker Compose (`docker-compose.yml`). External services, database credentials, DNS, TLS, email/SMS providers, and production approvals must be supplied by the deploying organization. No deployment is claimed by this source package.

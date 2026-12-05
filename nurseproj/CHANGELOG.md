@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.6.0
+- Ward safety board, NEWS2 early warning score, family concern QR page (Urdu, Pashto, English), on-screen alert escalation, auto-drafted SBAR, workload suggestion and response figures. See SAFETY-NET.md.
+- Vital signs now record consciousness and oxygen use. Internal record ID columns are hidden.
+
 ## 1.5.0
 - Fixed database connection: `.env` is found from any folder, cloud TLS is automatic, tables are created by `npm run db:setup` and during the Vercel build.
 - Fixed local development (API proxy) and added a Vercel serverless API.

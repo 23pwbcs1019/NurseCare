@@ -1,6 +1,6 @@
 {
   "name": "nursecare-pro",
-  "version": "1.5.0",
+  "version": "1.6.0",
   "private": true,
   "type": "module",
   "engines": {
@@ -14,7 +14,8 @@
     "dev:web": "npm --prefix client run dev",
     "start": "node server/src/index.js",
     "build": "node scripts/db-setup.mjs && npm --prefix client run build",
-    "test": "node --test tests/*.test.mjs"
+    "test": "node --test tests/*.test.mjs",
+    "db:demo-ward": "node scripts/demo-ward.mjs"
   },
   "dependencies": {
     "argon2": "^0.41.1",

@@ -18,3 +18,49 @@
 .login{overflow-y:auto;padding:24px 12px}
 .login-card select{width:100%}
 @media(max-width:720px){.side-bottom{display:block;padding-top:6px}.side-bottom .secure{display:none}}
+
+/* Ward safety board */
+.muted{color:#6f8192;font-size:11px}
+.safety-stats{margin-top:22px}
+.alert-row{display:flex;justify-content:space-between;gap:14px;align-items:center;border:1px solid #f0d9a8;border-left:6px solid #d99a1b;background:#fffaf0;border-radius:9px;padding:13px;margin-bottom:9px;font-size:12px}
+.alert-row p{margin:5px 0;overflow-wrap:anywhere}
+.alert-row.level2{border-color:#f3c4a8;border-left-color:#e0661f;background:#fff4ed}
+.alert-row.level3{border-color:#efb7b1;border-left-color:#c42b1c;background:#fff0ee}
+.alert-row.seen{border-color:#cfe3ee;border-left-color:#2d78ae;background:#f5fafd}
+.alert-row button{flex:none}
+.bed-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(270px,1fr));gap:14px;margin-bottom:12px}
+.bed{border:1px solid #e2e9f0;border-top:6px solid #8ea1b3;border-radius:11px;padding:14px;display:flex;flex-direction:column;gap:7px;font-size:12px}
+.bed small{display:block;color:#718397;font-size:11px}
+.bed p{margin:0}.bed ul{margin:0;padding-left:17px;color:#9a4d12;font-size:11px}
+.bed-top{display:flex;gap:12px;align-items:center}
+.score{width:58px;height:58px;border-radius:12px;display:grid;place-content:center;text-align:center;background:#eef2f6;flex:none}
+.score strong{font-size:22px}.score small{font-size:8px;color:inherit}
+.risk-tag{display:inline-block;margin-top:5px;font-size:10px;font-weight:700}
+.risk-high{border-top-color:#c42b1c}.risk-high .score{background:#c42b1c;color:#fff}.risk-high .risk-tag{color:#a8210f}
+.risk-medium{border-top-color:#e0661f}.risk-medium .score{background:#e0661f;color:#fff}.risk-medium .risk-tag{color:#a94607}
+.risk-low-medium{border-top-color:#d99a1b}.risk-low-medium .score{background:#f4bd45;color:#3b2a00}.risk-low-medium .risk-tag{color:#8a5f00}
+.risk-low{border-top-color:#1d9a6c}.risk-low .score{background:#e0f4ec;color:#0f6b4a}.risk-low .risk-tag{color:#0f6b4a}
+.risk-incomplete{border-top-color:#7a5bb5}.risk-incomplete .score{background:#eee8f8;color:#4d3291}.risk-incomplete .risk-tag{color:#4d3291}
+.spark{width:100%;height:36px;color:#2d78ae}
+.respond{background:#f6f9fb;border-radius:7px;padding:8px;font-size:11px}
+.bed-actions{display:flex;gap:7px;flex-wrap:wrap;margin-top:auto}
+.modal-back{position:fixed;inset:0;background:#0b1e30aa;z-index:20;display:grid;place-items:center;padding:14px}
+.modal{background:#fff;border-radius:13px;padding:22px;width:min(720px,100%);max-height:92vh;overflow:auto}
+.draft-field{display:grid;gap:5px;font-size:12px;font-weight:700;margin-bottom:11px}
+.draft-field textarea{font:12px/1.5 Arial,Helvetica,sans-serif;border:1px solid #dce5ed;border-radius:7px;padding:10px;resize:vertical}
+.gaps{background:#fff6e5;border:1px solid #f0d9a8;border-radius:8px;padding:11px;font-size:12px;margin:10px 0}.gaps ul{margin:6px 0 0;padding-left:18px}
+.qr{text-align:center;display:grid;gap:9px;justify-items:center;font-size:13px}.qr img{width:min(260px,70vw)}
+.family{min-height:100vh;background:#eef5fa;padding:14px;display:flex;justify-content:center;align-items:flex-start}
+.family-card{width:min(480px,100%);background:#fff;border-radius:16px;padding:20px;text-align:center}
+.family h1{font-size:22px;line-height:1.7;margin:12px 0}
+.urgent{background:#c42b1c;color:#fff;border-radius:9px;padding:12px;font-weight:700}
+.langs{display:flex;gap:7px;justify-content:center}.langs button,.reasons button{border:1px solid #cfdce7;background:#fff;border-radius:9px;color:#1d2b3a}
+.langs button{padding:8px 15px}.langs .on,.reasons .on{background:#12618c;color:#fff;border-color:#12618c}
+.reasons{display:grid;grid-template-columns:1fr 1fr;gap:9px}.reasons button{padding:13px 8px;font-size:14px;line-height:1.7}.reasons span{display:block;font-size:30px}
+.family textarea{width:100%;margin:12px 0;min-height:70px;border:1px solid #cfdce7;border-radius:9px;padding:10px;font:14px Arial,sans-serif}
+.send{width:100%;border:0;border-radius:10px;background:#12618c;color:#fff;font-size:18px;padding:15px}.send:disabled{opacity:.45}
+.family-status{border-radius:9px;padding:12px;background:#fff6e5;margin:10px 0}.family-status.acknowledged,.family-status.resolved{background:#e4f7ef}.family-status p{margin:6px 0 0;font-size:13px}
+/* Internal record IDs are noise for nurses; forms offer names in drop-downs instead. */
+.idcol,td:has(>code:only-child){display:none}
+@media(max-width:720px){.alert-row{display:grid}.safety-stats{grid-template-columns:repeat(2,1fr)}}
+@media print{body:has(.qr) .shell aside,body:has(.qr) main>:not(.modal-back){display:none}body:has(.qr) .shell main{margin:0}.modal-back{position:static;background:none}.no-print{display:none!important}}

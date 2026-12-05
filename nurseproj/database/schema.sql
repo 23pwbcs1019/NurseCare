@@ -174,3 +174,13 @@ CREATE UNIQUE INDEX IF NOT EXISTS staff_registration_lower_email_idx ON staff_re
 
 -- Prevent duplicate administration entries for the same scheduled dose.
 CREATE UNIQUE INDEX IF NOT EXISTS medication_admin_once_per_schedule ON medication_administrations(schedule_id) WHERE schedule_id IS NOT NULL;
+
+-- Ward safety net (v1.6.0): early warning score inputs, family concern links and closed-loop alerts.
+ALTER TABLE vital_signs ADD COLUMN IF NOT EXISTS consciousness text CHECK (consciousness IN ('alert','new_confusion','voice','pain','unresponsive'));
+ALTER TABLE vital_signs ADD COLUMN IF NOT EXISTS on_oxygen boolean;
+ALTER TABLE admissions ADD COLUMN IF NOT EXISTS spo2_scale smallint NOT NULL DEFAULT 1 CHECK (spo2_scale IN (1,2));
+ALTER TABLE admissions ADD COLUMN IF NOT EXISTS spo2_scale_note text;
+CREATE TABLE IF NOT EXISTS family_links (id uuid PRIMARY KEY DEFAULT gen_random_uuid(), admission_id uuid NOT NULL REFERENCES admissions(id), token_hash text UNIQUE NOT NULL, created_by uuid REFERENCES users(id), created_at timestamptz NOT NULL DEFAULT now(), revoked_at timestamptz);
+CREATE TABLE IF NOT EXISTS safety_alerts (id uuid PRIMARY KEY DEFAULT gen_random_uuid(), admission_id uuid NOT NULL REFERENCES admissions(id), source text NOT NULL CHECK (source IN ('family','score')), reasons text[] NOT NULL DEFAULT '{}', note text NOT NULL, status text NOT NULL DEFAULT 'open' CHECK (status IN ('open','acknowledged','resolved')), created_at timestamptz NOT NULL DEFAULT now(), acknowledged_at timestamptz, acknowledged_by uuid REFERENCES users(id), resolved_at timestamptz, resolved_by uuid REFERENCES users(id), outcome text);
+CREATE UNIQUE INDEX IF NOT EXISTS one_active_alert_per_source ON safety_alerts(admission_id, source) WHERE status <> 'resolved';
+CREATE INDEX IF NOT EXISTS idx_vitals_admission_time ON vital_signs(admission_id, recorded_at DESC);
